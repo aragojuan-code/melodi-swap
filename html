@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NaoJaguar · Melody Swap</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(255, 255, 255, 0.06);
+      --panel-strong: rgba(255, 255, 255, 0.1);
+      --text: #eef2ff;
+      --muted: #97a0c3;
+      --accent: #64d2ff;
+      --accent-2: #ff6bb5;
+      --success: #6ef0a7;
+      --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+      --bar-width: 56px;
+      --bar-gap: 12px;
+      --bar-min-height: 90px;
+      --bar-step: 22px;
+      --anim-fast: 160ms ease;
+      --anim: 280ms ease;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(100, 210, 255, 0.14), transparent 28%),
+        radial-gradient(circle at top right, rgba(255, 107, 181, 0.14), transparent 30%),
+        linear-gradient(180deg, #0a0e1a 0%, #0b1020 100%);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(1100px, 100%);
+      background: rgba(10, 14, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      border-radius: 28px;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 16px;
+      align-items: center;
+      padding: 20px 24px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.15rem, 2vw, 1.55rem);
+      letter-spacing: 0.03em;
+      font-weight: 800;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 999px;
+      padding: 10px 14px;
+      min-width: 112px;
+      text-align: center;
+    }
+
+    .pill .label {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .pill .value {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .main {
+      padding: 28px 24px 24px;
+      display: grid;
+      gap: 22px;
+    }
+
+    .status-card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: var(--radius);
+      padding: 18px 18px;
+    }
+
+    .status-text h2 {
+      margin: 0 0 6px 0;
+      font-size: 1.08rem;
+    }
+
+    .status-text p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.95rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .note-chip {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.04);
+    }
+
+    .board-wrap {
+      background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.025));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 26px;
+      padding: 26px 18px 18px;
+      overflow: hidden;
+    }
+
+    .board {
+      position: relative;
+      height: 420px;
+      display: flex;
+      justify-content: center;
+      align-items: end;
+      gap: var(--bar-gap);
+      padding: 12px 8px 12px;
+      border-radius: 20px;
+      background:
+        linear-gradient(to top, rgba(255,255,255,0.03), rgba(255,255,255,0.01)),
+        repeating-linear-gradient(
+          to right,
+          rgba(255,255,255,0.02) 0 1px,
+          transparent 1px 68px
+        );
+    }
+
+    .bar {
+      width: var(--bar-width);
+      border: none;
+      padding: 0;
+      margin: 0;
+      position: relative;
+      background: transparent;
+      cursor: pointer;
+      transition: transform var(--anim), filter var(--anim);
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .bar:hover {
+      transform: translateY(-4px);
+      filter: brightness(1.08);
+    }
+
+    .bar:active {
+      transform: translateY(-1px) scale(0.99);
+    }
+
+    .bar-inner {
+      position: relative;
+      width: 100%;
+      border-radius: 18px 18px 12px 12px;
+      min-height: var(--bar-min-height);
+      height: 160px;
+      background: var(--bar-color, #888);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.22),
+        inset 0 -12px 20px rgba(0,0,0,0.18),
+        0 12px 24px rgba(0,0,0,0.18);
+      border: 1px solid rgba(255,255,255,0.16);
+      transition:
+        height 320ms cubic-bezier(.2,.8,.2,1),
+        box-shadow var(--anim),
+        transform var(--anim),
+        outline-color var(--anim),
+        filter var(--anim);
+    }
+
+    .bar::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -10px;
+      transform: translateX(-50%);
+      width: 70%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.28);
+      filter: blur(6px);
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    .bar.selected .bar-inner {
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.25),
+        inset 0 -12px 20px rgba(0,0,0,0.18),
+        0 0 0 3px rgba(100, 210, 255, 0.45),
+        0 0 32px rgba(100, 210, 255, 0.34),
+        0 12px 24px rgba(0,0,0,0.24);
+      transform: translateY(-8px);
+    }
+
+    .bar.playing .bar-inner {
+      animation: pulseNote 420ms ease;
+    }
+
+    .bar.swap-hit .bar-inner {
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.24),
+        inset 0 -12px 20px rgba(0,0,0,0.18),
+        0 0 0 3px rgba(255, 107, 181, 0.44),
+        0 0 34px rgba(255, 107, 181, 0.3),
+        0 12px 24px rgba(0,0,0,0.24);
+    }
+
+    .bar.goal-flash .bar-inner {
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.22),
+        inset 0 -12px 20px rgba(0,0,0,0.18),
+        0 0 0 3px rgba(255,255,255,0.16),
+        0 0 30px color-mix(in srgb, var(--bar-color, #fff) 68%, white 32%),
+        0 12px 24px rgba(0,0,0,0.24);
+      transform: translateY(-4px);
+    }
+
+    .bar.victory .bar-inner {
+      animation: victoryPulse 600ms ease;
+    }
+
+    .bar-label {
+      position: absolute;
+      bottom: -34px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--bar-color, #fff) 88%, black 12%);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    button.ctrl {
+      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+      color: var(--text);
+      border-radius: 16px;
+      padding: 14px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform var(--anim-fast), background var(--anim-fast), border-color var(--anim-fast);
+    }
+
+    button.ctrl:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, rgba(255,255,255,0.11), rgba(255,255,255,0.045));
+    }
+
+    button.ctrl:active {
+      transform: translateY(0);
+    }
+
+    .footer-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .message {
+      min-height: 28px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .message.success {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .message.accent {
+      color: var(--accent);
+    }
+
+    .message.warn {
+      color: #ffd36e;
+    }
+
+    @keyframes pulseNote {
+      0%   { transform: translateY(0) scaleY(1); filter: brightness(1); }
+      35%  { transform: translateY(-8px) scaleY(1.04); filter: brightness(1.12); }
+      100% { transform: translateY(0) scaleY(1); filter: brightness(1); }
+    }
+
+    @keyframes victoryPulse {
+      0%   { transform: translateY(0) scale(1); }
+      35%  { transform: translateY(-10px) scale(1.04); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 920px) {
+      .topbar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .status-card {
+        grid-template-columns: 1fr;
+      }
+
+      .legend {
+        justify-content: flex-start;
+      }
+
+      .board {
+        height: 360px;
+      }
+
+      :root {
+        --bar-width: 42px;
+        --bar-gap: 8px;
+        --bar-min-height: 80px;
+        --bar-step: 19px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 12px;
+      }
+
+      .main {
+        padding: 18px 14px 16px;
+      }
+
+      .topbar {
+        padding: 16px 14px;
+        gap: 10px;
+      }
+
+      .board-wrap {
+        padding: 18px 10px 12px;
+      }
+
+      .board {
+        height: 310px;
+        padding-bottom: 40px;
+      }
+
+      :root {
+        --bar-width: 34px;
+        --bar-gap: 6px;
+        --bar-min-height: 72px;
+        --bar-step: 16px;
+      }
+
+      .bar-label {
+        width: 24px;
+        height: 24px;
+        bottom: -30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Melody Swap</h1>
+        <p>Reordena las columnas intercambiando de dos en dos hasta reconstruir la melodía.</p>
+      </div>
+
+      <div class="pill">
+        <span class="label">Nivel</span>
+        <span class="value" id="levelValue">1 / 3</span>
+      </div>
+
+      <div class="pill">
+        <span class="label">Movimientos</span>
+        <span class="value" id="movesValue">0</span>
+      </div>
+
+      <div class="pill">
+        <span class="label">Estado</span>
+        <span class="value" id="stateValue">Listo</span>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="status-card">
+        <div class="status-text">
+          <h2 id="levelTitle">Melodía 1</h2>
+          <p id="levelDescription">
+            Toca una barra para escucharla. Toca una segunda y ambas se intercambiarán.
+            Al inicio suena la melodía objetivo iluminando las barras en pantalla.
+          </p>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="board" id="board"></div>
+      </div>
+
+      <div class="controls">
+        <button class="ctrl" id="playTargetBtn">Escuchar objetivo</button>
+        <button class="ctrl" id="playCurrentBtn">Escuchar secuencia actual</button>
+        <button class="ctrl" id="restartBtn">Reiniciar nivel</button>
+        <button class="ctrl" id="nextBtn">Siguiente melodía</button>
+      </div>
+
+      <div class="footer-row">
+        <div class="message" id="message">
+          Pulsa una nota para empezar.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // Configuración musical
+    // =========================
+    const NOTE_INFO = {
+      C4: { freq: 261.63, height: 1, color: "#ff5d73" },
+      D4: { freq: 293.66, height: 2, color: "#ff9d57" },
+      E4: { freq: 329.63, height: 3, color: "#ffd95f" },
+      F4: { freq: 349.23, height: 4, color: "#6ee7a8" },
+      G4: { freq: 392.00, height: 5, color: "#61d7ff" },
+      A4: { freq: 440.00, height: 6, color: "#6f8cff" },
+      B4: { freq: 493.88, height: 7, color: "#b27cff" },
+      C5: { freq: 523.25, height: 8, color: "#ff79db" }
+    };
+
+    // 3 melodías de ejemplo, con notas repetidas.
+    const LEVELS = [
+      {
+        name: "Melodía 1",
+        description: "Una melodía suave con repeticiones para aprender la mecánica.",
+        sequence: ["C4", "E4", "E4", "G4", "F4", "E4", "D4", "C4"]
+      },
+      {
+        name: "Melodía 2",
+        description: "Más contrastes de altura y varios rebotes melódicos.",
+        sequence: ["G4", "A4", "G4", "E4", "F4", "E4", "D4", "G4"]
+      },
+      {
+        name: "Melodía 3",
+        description: "Un patrón más agudo, con ecos y cierre claro.",
+        sequence: ["C5", "A4", "A4", "G4", "E4", "F4", "E4", "C4"]
+      }
+    ];
+
+    // =========================
+    // Estado global
+    // =========================
+    let currentLevelIndex = 0;
+    let currentBars = [];
+    let targetSequence = [];
+    let originalMixedBars = [];
+    let selectedIndex = null;
+    let moves = 0;
+    let isLocked = false;
+    let hasWon = false;
+    let audioCtx = null;
+
+    // =========================
+    // DOM
+    // =========================
+    const boardEl = document.getElementById("board");
+    const legendEl = document.getElementById("legend");
+    const levelValueEl = document.getElementById("levelValue");
+    const movesValueEl = document.getElementById("movesValue");
+    const stateValueEl = document.getElementById("stateValue");
+    const levelTitleEl = document.getElementById("levelTitle");
+    const levelDescriptionEl = document.getElementById("levelDescription");
+    const messageEl = document.getElementById("message");
+
+    const playTargetBtn = document.getElementById("playTargetBtn");
+    const playCurrentBtn = document.getElementById("playCurrentBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    // =========================
+    // Utilidades
+    // =========================
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function sequencesEqual(a, b) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    }
+
+    function setMessage(text, tone = "") {
+      messageEl.textContent = text;
+      messageEl.className = "message";
+      if (tone) messageEl.classList.add(tone);
+    }
+
+    function setState(text) {
+      stateValueEl.textContent = text;
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(note, duration = 0.32, when = 0) {
+      ensureAudio();
+      const info = NOTE_INFO[note];
+      const now = audioCtx.currentTime + when;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(info.freq, now);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2200, now);
+      filter.Q.setValueAtTime(0.7, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    }
+
+    function noteHeightPx(note) {
+      const h = NOTE_INFO[note].height;
+      const base = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--bar-min-height"));
+      const step = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--bar-step"));
+      return base + step * (h - 1);
+    }
+
+    function clearTransientClasses() {
+      const barEls = [...boardEl.querySelectorAll(".bar")];
+      barEls.forEach(el => {
+        el.classList.remove("selected", "playing", "swap-hit", "goal-flash", "victory");
+      });
+    }
+
+    // =========================
+    // Render
+    // =========================
+    function renderLegend() {
+      legendEl.innerHTML = "";
+      const notesUsed = [...new Set(targetSequence)];
+      notesUsed.forEach(note => {
+        const chip = document.createElement("div");
+        chip.className = "note-chip";
+        chip.style.background = NOTE_INFO[note].color;
+        chip.title = note;
+        legendEl.appendChild(chip);
+      });
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+
+      currentBars.forEach((note, index) => {
+        const btn = document.createElement("button");
+        btn.className = "bar";
+        btn.setAttribute("data-index", index);
+        btn.style.setProperty("--bar-color", NOTE_INFO[note].color);
+        btn.setAttribute("aria-label", `Nota ${index + 1}`);
+
+        if (selectedIndex === index) {
+          btn.classList.add("selected");
+        }
+
+        const inner = document.createElement("div");
+        inner.className = "bar-inner";
+        inner.style.height = `${noteHeightPx(note)}px`;
+
+        const marker = document.createElement("div");
+        marker.className = "bar-label";
+
+        btn.appendChild(inner);
+        btn.appendChild(marker);
+
+        btn.addEventListener("click", () => handleBarClick(index));
+
+        boardEl.appendChild(btn);
+      });
+    }
+
+    function updateHud() {
+      levelValueEl.textContent = `${currentLevelIndex + 1} / ${LEVELS.length}`;
+      movesValueEl.textContent = moves;
+      levelTitleEl.textContent = LEVELS[currentLevelIndex].name;
+      levelDescriptionEl.textContent = LEVELS[currentLevelIndex].description;
+    }
+
+    function renderAll() {
+      updateHud();
+      renderLegend();
+      renderBoard();
+    }
+
+    // =========================
+    // Mezcla del nivel
+    // =========================
+    function createMixedSequence(sequence) {
+      let mixed = shuffleArray(sequence);
+      let attempts = 0;
+
+      // Evita que arranque ya resuelto.
+      while (sequencesEqual(mixed, sequence) && attempts < 12) {
+        mixed = shuffleArray(sequence);
+        attempts++;
+      }
+
+      return mixed;
+    }
+
+    function loadLevel(index) {
+      currentLevelIndex = index % LEVELS.length;
+      targetSequence = [...LEVELS[currentLevelIndex].sequence];
+      originalMixedBars = createMixedSequence(targetSequence);
+      currentBars = [...originalMixedBars];
+      selectedIndex = null;
+      moves = 0;
+      isLocked = false;
+      hasWon = false;
+
+      setState("Listo");
+      setMessage("Escucha la melodía objetivo y empieza a intercambiar notas.", "");
+      renderAll();
+
+      setTimeout(() => {
+        playTargetSequence(true);
+      }, 250);
+    }
+
+    function restartLevel() {
+      currentBars = [...originalMixedBars];
+      selectedIndex = null;
+      moves = 0;
+      isLocked = false;
+      hasWon = false;
+
+      setState("Listo");
+      setMessage("Nivel reiniciado. Vuelve a escuchar la melodía y prueba otra estrategia.", "accent");
+      renderAll();
+      setTimeout(() => {
+        playTargetSequence(true);
+      }, 180);
+    }
+
+    function nextLevel() {
+      loadLevel((currentLevelIndex + 1) % LEVELS.length);
+    }
+
+    // =========================
+    // Sonido + animaciones
+    // =========================
+    function getBarElement(index) {
+      return boardEl.querySelector(`.bar[data-index="${index}"]`);
+    }
+
+    async function flashBar(index, className = "playing", ms = 280) {
+      const el = getBarElement(index);
+      if (!el) return;
+      el.classList.add(className);
+      await sleep(ms);
+      el.classList.remove(className);
+    }
+
+    async function playCurrentSequence() {
+      if (isLocked) return;
+      isLocked = true;
+      setState("Escuchando");
+      setMessage("Reproduciendo el orden actual.", "accent");
+
+      for (let i = 0; i < currentBars.length; i++) {
+        const note = currentBars[i];
+        playTone(note, 0.30);
+        await flashBar(i, "playing", 260);
+        await sleep(70);
+      }
+
+      setState(hasWon ? "Completado" : "Listo");
+      if (!hasWon) {
+        setMessage("Ya puedes seguir intercambiando notas.", "");
+      }
+      isLocked = false;
+    }
+
+    async function playTargetSequence(isIntro = false) {
+      if (isLocked) return;
+      isLocked = true;
+      selectedIndex = null;
+      renderBoard();
+
+      setState("Objetivo");
+      setMessage(
+        isIntro
+          ? "Escucha bien: esta es la melodía que debes reconstruir."
+          : "Reproduciendo la melodía objetivo.",
+        "accent"
+      );
+
+      for (let step = 0; step < targetSequence.length; step++) {
+        const targetNote = targetSequence[step];
+
+        // Se ilumina la primera barra disponible en pantalla que coincida
+        // y que todavía no haya sido usada en este paso de reproducción.
+        // Esto hace que con repetidas se vea coherente "tal y como están colocadas".
+        const usedIndexes = new Set();
+        for (let prev = 0; prev < step; prev++) {
+          if (targetSequence[prev] === targetNote) {
+            const idxPrev = findNthOccurrence(currentBars, targetNote, countOccurrences(targetSequence.slice(0, prev + 1), targetNote));
+            if (idxPrev !== -1) usedIndexes.add(idxPrev);
+          }
+        }
+
+        let flashIndex = -1;
+        let sameNoteSeen = 0;
+        const desiredOccurrence = countOccurrences(targetSequence.slice(0, step + 1), targetNote);
+
+        for (let i = 0; i < currentBars.length; i++) {
+          if (currentBars[i] === targetNote) {
+            sameNoteSeen++;
+            if (sameNoteSeen === desiredOccurrence) {
+              flashIndex = i;
+              break;
+            }
+          }
+        }
+
+        if (flashIndex === -1) {
+          flashIndex = currentBars.findIndex(n => n === targetNote);
+        }
+
+        playTone(targetNote, 0.30);
+        await flashBar(flashIndex, "goal-flash", 280);
+        await sleep(80);
+      }
+
+      setState("Listo");
+      setMessage("Ahora reconstruye la melodía tocando dos barras para intercambiarlas.", "");
+      isLocked = false;
+    }
+
+    function countOccurrences(arr, value) {
+      return arr.reduce((acc, v) => acc + (v === value ? 1 : 0), 0);
+    }
+
+    function findNthOccurrence(arr, value, n) {
+      let count = 0;
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] === value) {
+          count++;
+          if (count === n) return i;
+        }
+      }
+      return -1;
+    }
+
+    async function playSingleBar(index) {
+      const note = currentBars[index];
+      playTone(note, 0.28);
+      await flashBar(index, "playing", 220);
+    }
+
+    async function celebrateVictory() {
+      hasWon = true;
+      isLocked = true;
+      selectedIndex = null;
+      renderBoard();
+
+      setState("Completado");
+      setMessage("Melodía completada. Has reconstruido la canción.", "success");
+
+      const bars = [...boardEl.querySelectorAll(".bar")];
+      for (let i = 0; i < bars.length; i++) {
+        bars[i].classList.add("victory");
+        setTimeout(() => bars[i].classList.remove("victory"), 560);
+        await sleep(70);
+      }
+
+      await sleep(120);
+
+      for (let i = 0; i < targetSequence.length; i++) {
+        playTone(targetSequence[i], 0.30);
+        const el = getBarElement(i);
+        if (el) {
+          el.classList.add("goal-flash");
+          setTimeout(() => el.classList.remove("goal-flash"), 280);
+        }
+        await sleep(320);
+      }
+
+      setState("Completado");
+      isLocked = false;
+    }
+
+    // =========================
+    // Interacción
+    // =========================
+    async function handleBarClick(index) {
+      if (isLocked || hasWon) return;
+      ensureAudio();
+
+      if (selectedIndex === null) {
+        selectedIndex = index;
+        renderBoard();
+        setState("Seleccionada");
+        setMessage("Ahora toca una segunda nota para intercambiarlas.", "accent");
+        await playSingleBar(index);
+        return;
+      }
+
+      if (selectedIndex === index) {
+        await playSingleBar(index);
+        selectedIndex = null;
+        renderBoard();
+        setState("Listo");
+        setMessage("Selección cancelada. Elige otra pareja.", "");
+        return;
+      }
+
+      const firstIndex = selectedIndex;
+      const secondIndex = index;
+
+      const firstEl = getBarElement(firstIndex);
+      const secondEl = getBarElement(secondIndex);
+
+      setState("Intercambio");
+      setMessage("Intercambiando notas...", "warn");
+
+      // Suena la segunda al tocarla
+      await playSingleBar(secondIndex);
+
+      if (firstEl) firstEl.classList.add("swap-hit");
+      if (secondEl) secondEl.classList.add("swap-hit");
+
+      await sleep(90);
+
+      [currentBars[firstIndex], currentBars[secondIndex]] = [currentBars[secondIndex], currentBars[firstIndex]];
+      selectedIndex = null;
+      moves++;
+      renderAll();
+
+      await sleep(180);
+
+      const updatedFirst = getBarElement(firstIndex);
+      const updatedSecond = getBarElement(secondIndex);
+      if (updatedFirst) updatedFirst.classList.remove("swap-hit");
+      if (updatedSecond) updatedSecond.classList.remove("swap-hit");
+
+      if (sequencesEqual(currentBars, targetSequence)) {
+        await celebrateVictory();
+      } else {
+        setState("Listo");
+        setMessage("Buen intercambio. Sigue hasta reconstruir la melodía.", "");
+      }
+    }
+
+    // =========================
+    // Eventos UI
+    // =========================
+    playTargetBtn.addEventListener("click", () => playTargetSequence(false));
+    playCurrentBtn.addEventListener("click", () => playCurrentSequence());
+    restartBtn.addEventListener("click", () => restartLevel());
+    nextBtn.addEventListener("click", () => nextLevel());
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        playCurrentSequence();
+      }
+      if (e.key.toLowerCase() === "r") {
+        restartLevel();
+      }
+      if (e.key.toLowerCase() === "n") {
+        nextLevel();
+      }
+    });
+
+    // =========================
+    // Inicio
+    // =========================
+    loadLevel(0);
+  </script>
+</body>
+</html>
